@@ -25,6 +25,7 @@ type Snapshot struct {
 	Rows     []inventory.Row
 	LastSync time.Time // last successful sync
 	Error    string    // set when the most recent sync failed
+	Stale    bool      // the last success is older than it should be
 }
 
 // Server keeps the latest snapshot and serves it.
@@ -34,6 +35,7 @@ type Server struct {
 
 	mu       sync.RWMutex
 	snapshot Snapshot
+	maxAge   time.Duration // zero until Run sets it
 }
 
 // New parses the templates and returns a server.
@@ -64,6 +66,11 @@ func (s *Server) Sync(ctx context.Context) {
 
 // Run syncs immediately and then on every tick until ctx is cancelled.
 func (s *Server) Run(ctx context.Context, every time.Duration) {
+	s.mu.Lock()
+	// Three missed syncs, plus the longest a single sync may take.
+	s.maxAge = 3*every + 2*time.Minute
+	s.mu.Unlock()
+
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
@@ -93,7 +100,9 @@ func (s *Server) render(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		s.mu.RLock()
 		snapshot := s.snapshot
+		maxAge := s.maxAge
 		s.mu.RUnlock()
+		snapshot.Stale = maxAge > 0 && !snapshot.LastSync.IsZero() && time.Since(snapshot.LastSync) > maxAge
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := s.tmpl.ExecuteTemplate(w, name, snapshot); err != nil {

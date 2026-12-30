@@ -6,10 +6,12 @@
   <title>PatchClock</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/offline.js" defer></script>
 </head>
 <body>
   <h1>PatchClock</h1>
   <p>Running images with critical or known-exploited vulnerabilities.</p>
+  <p id="offline" class="error" hidden>Cannot reach PatchClock. What you see below is out of date.</p>
   {{template "table" .}}
 </body>
 </html>
