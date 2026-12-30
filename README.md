@@ -36,6 +36,19 @@ Set `patchclock.io/owner` on a namespace, or on a pod template to override it. P
 
 Add an entry to [`waivers.yaml`](waivers.yaml) in a pull request: CVE, namespace, workload, reason and expiry date. The `test` check rejects a missing reason, a misspelled field or a date more than 90 days ahead. When a waiver expires the finding returns and its owner is alerted again. Known-exploited findings cannot be waived.
 
+## Verify the image
+
+Each merge to `main` publishes `ghcr.io/rahulsharma-rks/patchclock`, signed with Cosign by the CI workflow, with its SBOM attached as a signed attestation. There is no signing key to store.
+
+```bash
+IMAGE=ghcr.io/rahulsharma-rks/patchclock:main
+ID=https://github.com/rahulsharma-rks/patchclock/.github/workflows/ci.yml@refs/heads/main
+ISSUER=https://token.actions.githubusercontent.com
+
+cosign verify "$IMAGE" --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER"
+cosign verify-attestation "$IMAGE" --type cyclonedx --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER"
+```
+
 ## Decisions worth explaining
 
 - **A failed sync is shown, not hidden.** The page keeps the last results and says they may be out of date.

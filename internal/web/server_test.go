@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
@@ -37,5 +38,22 @@ func TestPageKeepsRowsAndWarnsWhenSyncFails(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("page does not contain %q", want)
 		}
+	}
+}
+
+func TestPageWarnsWhenDataIsOld(t *testing.T) {
+	server, err := New(func(context.Context) ([]inventory.Row, error) { return nil, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Sync(context.Background())
+	server.maxAge = time.Minute
+	server.snapshot.LastSync = time.Now().Add(-time.Hour)
+
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if !strings.Contains(rec.Body.String(), "These results are out of date") {
+		t.Error("page does not warn about old data")
 	}
 }

@@ -72,3 +72,50 @@ jobs:
           docker save patchclock:ci -o image.tar
           docker run --rm -v "$PWD/image.tar:/image.tar:ro" aquasec/trivy:0.77.0 \
             image --input /image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+  # Only code that passed every check on main is published and signed.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, secrets, code-security, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to GitHub Container Registry
+      id-token: write # keyless signing with this workflow's identity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Log in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        id: build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx create --use
+          docker buildx build --pull --push --provenance=false \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --tag "$image:$GITHUB_SHA" --tag "$image:main" \
+            --metadata-file metadata.json .
+          ref="$image@$(jq -r '."containerimage.digest"' metadata.json)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Published \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Generate SBOM
+        env:
+          REF: ${{ steps.build.outputs.ref }}
+        run: |
+          docker pull --platform linux/amd64 "$REF"
+          docker save "$REF" -o image.tar
+          docker run --rm -v "$PWD/image.tar:/image.tar:ro" aquasec/trivy:0.77.0 \
+            image --input /image.tar --format cyclonedx > sbom.cdx.json
+      - name: Sign the image and attest the SBOM
+        env:
+          REF: ${{ steps.build.outputs.ref }}
+        run: |
+          cosign sign --yes --recursive "$REF"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$REF"

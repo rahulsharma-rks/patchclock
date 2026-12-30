@@ -4,6 +4,10 @@
     <p class="error">Sync failed, data may be out of date: {{.Error}}</p>
   {{end}}
 
+  {{if .Stale}}
+    <p class="error">No successful sync for a while. These results are out of date.</p>
+  {{end}}
+
   {{if .LastSync.IsZero}}
     <p>No successful sync yet.</p>
   {{else}}
