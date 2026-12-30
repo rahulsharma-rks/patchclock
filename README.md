@@ -116,7 +116,7 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - kind's built-in system images are not in a registry, so they stay Unknown.
 - Findings with no severity rating are not shown unless they are known-exploited.
 - A newly uploaded SBOM can briefly show "No critical found" while it is being analysed.
-- The container image is built and scanned in CI, but cannot yet run inside a cluster.
+- The image is published and signed, but cannot yet run inside a cluster, and nothing blocks an unsigned one.
 
 ## Roadmap
 
@@ -124,7 +124,7 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] CI pipeline with required security checks
 - [x] Workload owners and Slack alerts
 - [x] Time-limited waivers by pull request
-- [ ] Cosign signing and SBOM attestations
+- [x] Cosign signing and SBOM attestations
 - [ ] Enforce at deploy time with Argo CD and Kyverno
 - [ ] Prometheus and Grafana
 - [ ] Helm, Terraform and EKS
