@@ -1,0 +1,42 @@
+{{define "table"}}
+<div id="inventory" hx-get="/rows" hx-trigger="every 30s" hx-swap="outerHTML">
+  {{if .Error}}
+    <p class="error">Sync failed, data may be out of date: {{.Error}}</p>
+  {{end}}
+
+  {{if .LastSync.IsZero}}
+    <p>No successful sync yet.</p>
+  {{else}}
+    <p class="muted">Last synced {{.LastSync.Format "02 Jan 2006 15:04:05 MST"}}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Status</th><th>Namespace</th><th>Workload</th><th>Image</th>
+          <th>KEV</th><th>Critical</th><th>CVEs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+          <tr>
+            <td class="{{if eq .Status "Exposed"}}exposed{{else if eq .Status "Unknown"}}unknown{{end}}">
+              {{.Status}}
+            </td>
+            <td>{{.Namespace}}</td>
+            <td>{{.Workload}} <span class="muted">({{.Container}})</span></td>
+            <td>{{.Image.Image}}</td>
+            {{if eq .Status "Unknown"}}
+              <td>-</td><td>-</td><td>-</td>
+            {{else}}
+              <td>{{.KEV}}</td>
+              <td>{{.Critical}}</td>
+              <td>{{if .CVEs}}<details><summary>Show</summary>{{range .CVEs}}<div>{{.}}</div>{{end}}</details>{{end}}</td>
+            {{end}}
+          </tr>
+        {{else}}
+          <tr><td colspan="7">No running pods found.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{end}}
+</div>
+{{end}}
