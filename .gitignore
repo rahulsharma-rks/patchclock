@@ -2,3 +2,4 @@
 .DS_Store
 /patchclock
 PatchClock-Build-Guide.md
+.patchclock-alerts.json
