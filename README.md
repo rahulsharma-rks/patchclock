@@ -1,0 +1,101 @@
+# PatchClock
+
+PatchClock answers one question: **which of the images running in my cluster right now have critical or known-exploited vulnerabilities?**
+
+A scan in CI tells you what was wrong on the day you built an image. New CVEs are published after it is deployed. PatchClock matches what is running against vulnerability data that keeps updating.
+
+**Status:** work in progress. It runs locally against a [kind](https://kind.sigs.k8s.io/) cluster.
+
+![PatchClock dashboard showing two exposed nginx workloads](docs/dashboard.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    K[Kubernetes API] -->|running image digests| P[PatchClock]
+    S[upload-sboms.sh<br>Trivy] -->|SBOM per image| D[Dependency-Track]
+    D -->|findings| P
+    C[CISA KEV list] -->|known-exploited CVEs| P
+    P --> U[Web dashboard]
+```
+
+Each running image is matched by repository and digest, not by tag, because a tag can be moved to a different image.
+
+| Status | Meaning |
+|---|---|
+| Exposed | At least one critical or known-exploited finding |
+| No critical found | Analysed, and neither was found |
+| Unknown | No SBOM, or no digest to match on. It is never treated as safe |
+
+## Decisions worth explaining
+
+- **A failed sync is shown, not hidden.** The page keeps the last results and says they may be out of date.
+- **KEV is checked inside PatchClock.** Debian and Alpine advisories such as `DEBIAN-CVE-2024-4741` name their CVE as `upstream`, not as an alias, so Dependency-Track did not link them. PatchClock reads the CVE ID from the advisory name and checks it against CISA's list. If the list has never loaded, the sync fails instead of showing zero.
+- **The CI gate blocks merges.** Tests, Gitleaks, gosec, govulncheck, Hadolint and Trivy are all required checks. On its first run, govulncheck found a reachable flaw in `golang.org/x/net` (GO-2026-7051), fixed by upgrading.
+
+![Pull request blocked by a failing required check](docs/merge-blocked.png)
+
+## Run it locally
+
+You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
+
+1. Start Dependency-Track:
+
+   ```bash
+   docker compose -f deploy/dtrack/docker-compose.yml up -d
+   ```
+
+2. Open http://localhost:8081 and sign in (`admin` / `admin`, then change it).
+3. Under **Administration**, enable the NVD and OSV vulnerability sources (OSV ecosystems: Debian, Alpine, Maven), run **Mirror now** and wait for it to finish.
+4. Create a team with `BOM_UPLOAD`, `PROJECT_CREATION_UPLOAD`, `VIEW_PORTFOLIO` and `VIEW_VULNERABILITY`, and generate an API key.
+5. Put these in a `.env` file, which Git ignores:
+
+   ```bash
+   DT_API_KEY=your-key
+   DT_URL=http://localhost:8080
+   KUBE_CONTEXT=kind-patchclock
+   ```
+
+6. Create the cluster and start the app:
+
+   ```bash
+   kind create cluster --name patchclock
+   kubectl apply -f deploy/demo/workloads.yaml
+   set -a; source .env; set +a
+   go run ./cmd/patchclock
+   ```
+
+7. In a second terminal, upload the SBOMs:
+
+   ```bash
+   set -a; source .env; set +a
+   ./scripts/upload-sboms.sh
+   ```
+
+8. Open http://127.0.0.1:8090.
+
+| Variable | Default |
+|---|---|
+| `DT_URL` | `http://localhost:8080` |
+| `KUBE_CONTEXT` | `kind-patchclock` |
+| `LISTEN_ADDR` | `127.0.0.1:8090` |
+| `SYNC_INTERVAL` | `1m` |
+
+## Known limits
+
+- No login, so it listens on localhost only.
+- SBOMs are uploaded by a script, not by the build pipeline.
+- kind's built-in system images are not in a registry, so they stay Unknown.
+- Findings with no severity rating are not shown unless they are known-exploited.
+- A newly uploaded SBOM can briefly show "No critical found" while it is being analysed.
+- The container image is built and scanned in CI, but cannot yet run inside a cluster.
+
+## Roadmap
+
+- [x] Dashboard of exposed running images
+- [x] CI pipeline with required security checks
+- [ ] Workload owners and Slack alerts
+- [ ] Time-limited waivers by pull request, enforced with Kyverno
+- [ ] Cosign signing and SBOM attestations
+- [ ] Prometheus and Grafana
+- [ ] Helm, Terraform and EKS
