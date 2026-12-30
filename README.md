@@ -17,6 +17,7 @@ flowchart LR
     D -->|findings| P
     C[CISA KEV list] -->|known-exploited CVEs| P
     P --> U[Web dashboard]
+    P -->|new CVEs per owner| SL[Slack]
 ```
 
 Each running image is matched by repository and digest, not by tag, because a tag can be moved to a different image.
@@ -26,6 +27,10 @@ Each running image is matched by repository and digest, not by tag, because a ta
 | Exposed | At least one critical or known-exploited finding |
 | No critical found | Analysed, and neither was found |
 | Unknown | No SBOM, or no digest to match on. It is never treated as safe |
+
+## Owners and alerts
+
+Set `patchclock.io/owner` on a namespace, or on a pod template to override it. PatchClock sends one Slack message per owner, listing only CVEs it has not sent before for that workload. Alerts are on when `SLACK_WEBHOOK_URL` is set.
 
 ## Decisions worth explaining
 
@@ -80,10 +85,14 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 | `KUBE_CONTEXT` | `kind-patchclock` |
 | `LISTEN_ADDR` | `127.0.0.1:8090` |
 | `SYNC_INTERVAL` | `1m` |
+| `SLACK_WEBHOOK_URL` | unset, alerts off |
+| `ALERT_STATE_FILE` | `.patchclock-alerts.json` |
 
 ## Known limits
 
 - No login, so it listens on localhost only.
+- All teams share one Slack channel.
+- A failed alert is only logged, then retried at the next sync.
 - SBOMs are uploaded by a script, not by the build pipeline.
 - kind's built-in system images are not in a registry, so they stay Unknown.
 - Findings with no severity rating are not shown unless they are known-exploited.
@@ -94,7 +103,7 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 
 - [x] Dashboard of exposed running images
 - [x] CI pipeline with required security checks
-- [ ] Workload owners and Slack alerts
+- [x] Workload owners and Slack alerts
 - [ ] Time-limited waivers by pull request, enforced with Kyverno
 - [ ] Cosign signing and SBOM attestations
 - [ ] Prometheus and Grafana
