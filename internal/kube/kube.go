@@ -20,7 +20,12 @@ type Image struct {
 	Image      string // as written in the pod spec, e.g. nginx:1.21.0
 	Repository string // e.g. docker.io/library/nginx
 	Digest     string // e.g. sha256:abc...; empty if it cannot be determined
+	Owner      string // team to tell; empty if nobody is named
 }
+
+// OwnerAnnotation names the owning team. Set it on a namespace, or on a
+// pod template to override the namespace for one workload.
+const OwnerAnnotation = "patchclock.io/owner"
 
 // NewClient connects using the named kubeconfig context. The context is
 // explicit so the tool never reads a cluster you did not mean to point it at.
@@ -56,15 +61,29 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
 
+	namespaces, err := client.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list namespaces: %w", err)
+	}
+	namespaceOwner := map[string]string{}
+	for _, ns := range namespaces.Items {
+		namespaceOwner[ns.Name] = ns.Annotations[OwnerAnnotation]
+	}
+
 	seen := map[Image]bool{}
 	var images []Image
 	for _, pod := range pods.Items {
+		owner := pod.Annotations[OwnerAnnotation]
+		if owner == "" {
+			owner = namespaceOwner[pod.Namespace]
+		}
 		for _, status := range pod.Status.ContainerStatuses {
 			img := Image{
 				Namespace: pod.Namespace,
 				Workload:  workloadName(pod),
 				Container: status.Name,
 				Image:     status.Image,
+				Owner:     owner,
 			}
 			if repo, digest, ok := SplitImageID(status.ImageID); ok {
 				img.Repository, img.Digest = repo, digest

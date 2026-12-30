@@ -11,7 +11,7 @@
     <table>
       <thead>
         <tr>
-          <th>Status</th><th>Namespace</th><th>Workload</th><th>Image</th>
+          <th>Status</th><th>Namespace</th><th>Workload</th><th>Owner</th><th>Image</th>
           <th>KEV</th><th>Critical</th><th>CVEs</th>
         </tr>
       </thead>
@@ -23,6 +23,7 @@
             </td>
             <td>{{.Namespace}}</td>
             <td>{{.Workload}} <span class="muted">({{.Container}})</span></td>
+            <td>{{if .Owner}}{{.Owner}}{{else}}<span class="muted">none</span>{{end}}</td>
             <td>{{.Image.Image}}</td>
             {{if eq .Status "Unknown"}}
               <td>-</td><td>-</td><td>-</td>
@@ -33,7 +34,7 @@
             {{end}}
           </tr>
         {{else}}
-          <tr><td colspan="7">No running pods found.</td></tr>
+          <tr><td colspan="8">No running pods found.</td></tr>
         {{end}}
       </tbody>
     </table>

@@ -16,6 +16,7 @@ import (
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
 	"github.com/rahulsharma-rks/patchclock/internal/kev"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
+	"github.com/rahulsharma-rks/patchclock/internal/notify"
 	"github.com/rahulsharma-rks/patchclock/internal/web"
 )
 
@@ -47,12 +48,32 @@ func run() error {
 	}
 	source := kev.New(dtrack.New(dtURL, apiKey), kev.CatalogURL)
 
+	// Alerts are off unless a webhook is set.
+	var notifier *notify.Notifier
+	if webhook := os.Getenv("SLACK_WEBHOOK_URL"); webhook != "" {
+		notifier, err = notify.New(webhook, env("ALERT_STATE_FILE", ".patchclock-alerts.json"))
+		if err != nil {
+			return err
+		}
+	} else {
+		slog.Warn("SLACK_WEBHOOK_URL is not set, alerts are off")
+	}
+
 	server, err := web.New(func(ctx context.Context) ([]inventory.Row, error) {
 		images, err := kube.RunningImages(ctx, clientset)
 		if err != nil {
 			return nil, err
 		}
-		return inventory.Build(ctx, source, images)
+		rows, err := inventory.Build(ctx, source, images)
+		if err != nil || notifier == nil {
+			return rows, err
+		}
+		// A Slack outage must not hide the results. Unsent alerts are
+		// retried on the next sync.
+		if err := notifier.Notify(ctx, rows); err != nil {
+			slog.Error("alert failed", "error", err)
+		}
+		return rows, nil
 	})
 	if err != nil {
 		return err
