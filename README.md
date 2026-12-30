@@ -32,6 +32,10 @@ Each running image is matched by repository and digest, not by tag, because a ta
 
 Set `patchclock.io/owner` on a namespace, or on a pod template to override it. PatchClock sends one Slack message per owner, listing only CVEs it has not sent before for that workload. Alerts are on when `SLACK_WEBHOOK_URL` is set.
 
+## Waivers
+
+Add an entry to [`waivers.yaml`](waivers.yaml) in a pull request: CVE, namespace, workload, reason and expiry date. The `test` check rejects a missing reason, a misspelled field or a date more than 90 days ahead. When a waiver expires the finding returns and its owner is alerted again. Known-exploited findings cannot be waived.
+
 ## Decisions worth explaining
 
 - **A failed sync is shown, not hidden.** The page keeps the last results and says they may be out of date.
@@ -87,11 +91,13 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 | `SYNC_INTERVAL` | `1m` |
 | `SLACK_WEBHOOK_URL` | unset, alerts off |
 | `ALERT_STATE_FILE` | `.patchclock-alerts.json` |
+| `WAIVERS_FILE` | `waivers.yaml` |
 
 ## Known limits
 
 - No login, so it listens on localhost only.
 - All teams share one Slack channel.
+- Waivers are read from the local file, so a merged change applies after `git pull`.
 - A failed alert is only logged, then retried at the next sync.
 - SBOMs are uploaded by a script, not by the build pipeline.
 - kind's built-in system images are not in a registry, so they stay Unknown.
@@ -104,7 +110,8 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] Dashboard of exposed running images
 - [x] CI pipeline with required security checks
 - [x] Workload owners and Slack alerts
-- [ ] Time-limited waivers by pull request, enforced with Kyverno
+- [x] Time-limited waivers by pull request
 - [ ] Cosign signing and SBOM attestations
+- [ ] Enforce at deploy time with Argo CD and Kyverno
 - [ ] Prometheus and Grafana
 - [ ] Helm, Terraform and EKS

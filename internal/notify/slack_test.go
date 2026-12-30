@@ -11,6 +11,7 @@ import (
 
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
+	"github.com/rahulsharma-rks/patchclock/internal/waiver"
 )
 
 func rows(cves ...string) []inventory.Row {
@@ -75,5 +76,26 @@ func TestErrorDoesNotLeakWebhook(t *testing.T) {
 	err = n.Notify(context.Background(), rows("CVE-1"))
 	if err == nil || strings.Contains(err.Error(), "secret-token") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestAlertsAgainWhenWaiverEnds(t *testing.T) {
+	var sent int
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent++ }))
+	defer srv.Close()
+	n, err := New(srv.URL, filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waived := rows()
+	waived[0].Waived = []waiver.Waiver{{CVE: "CVE-1"}}
+
+	for _, state := range [][]inventory.Row{rows("CVE-1"), waived, rows("CVE-1")} {
+		if err := n.Notify(context.Background(), state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if sent != 2 {
+		t.Errorf("sent %d messages, want 2", sent)
 	}
 }

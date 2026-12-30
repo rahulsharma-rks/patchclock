@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/rahulsharma-rks/patchclock/internal/dtrack"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
+	"github.com/rahulsharma-rks/patchclock/internal/waiver"
 )
 
 type fakeSource struct {
@@ -46,7 +48,7 @@ func TestBuild(t *testing.T) {
 		{Workload: "bad", Repository: "nginx", Digest: "sha256:b"},
 	}
 
-	rows, err := Build(context.Background(), src, images)
+	rows, err := Build(context.Background(), src, images, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +66,29 @@ func TestBuildFailsWhenSourceIsDown(t *testing.T) {
 	src := fakeSource{err: errors.New("connection refused")}
 	images := []kube.Image{{Repository: "nginx", Digest: "sha256:b"}}
 
-	if _, err := Build(context.Background(), src, images); err == nil {
+	if _, err := Build(context.Background(), src, images, nil); err == nil {
 		t.Fatal("want an error, got a result that could look clean")
+	}
+}
+
+func TestWaiversNeverCoverKnownExploited(t *testing.T) {
+	src := fakeSource{findings: []dtrack.Finding{
+		finding("CVE-1", "CRITICAL", false),
+		finding("CVE-2", "CRITICAL", true),
+	}}
+	images := []kube.Image{{Namespace: "demo", Workload: "deployment/web", Repository: "nginx", Digest: "sha256:b"}}
+	expires := time.Now().UTC().AddDate(0, 0, 7).Format("2006-01-02")
+	var waivers waiver.List
+	for _, cve := range []string{"CVE-1", "CVE-2"} {
+		waivers = append(waivers, waiver.Waiver{CVE: cve, Namespace: "demo", Workload: "deployment/web", Reason: "test", Expires: expires})
+	}
+
+	rows, err := Build(context.Background(), src, images, waivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := rows[0]
+	if row.Status != Exposed || row.Critical != 1 || len(row.Waived) != 1 || row.CVEs[0] != "CVE-2" {
+		t.Errorf("unexpected row: %+v", row)
 	}
 }
