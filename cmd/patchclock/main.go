@@ -17,6 +17,7 @@ import (
 	"github.com/rahulsharma-rks/patchclock/internal/kev"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
 	"github.com/rahulsharma-rks/patchclock/internal/notify"
+	"github.com/rahulsharma-rks/patchclock/internal/waiver"
 	"github.com/rahulsharma-rks/patchclock/internal/web"
 )
 
@@ -48,6 +49,8 @@ func run() error {
 	}
 	source := kev.New(dtrack.New(dtURL, apiKey), kev.CatalogURL)
 
+	waiverFile := env("WAIVERS_FILE", "waivers.yaml")
+
 	// Alerts are off unless a webhook is set.
 	var notifier *notify.Notifier
 	if webhook := os.Getenv("SLACK_WEBHOOK_URL"); webhook != "" {
@@ -64,7 +67,13 @@ func run() error {
 		if err != nil {
 			return nil, err
 		}
-		rows, err := inventory.Build(ctx, source, images)
+		// Read on every sync, so a git pull takes effect without a restart.
+		// A bad file waives nothing.
+		waivers, err := waiver.Load(waiverFile, time.Now())
+		if err != nil {
+			slog.Error("waivers ignored", "error", err)
+		}
+		rows, err := inventory.Build(ctx, source, images, waivers)
 		if err != nil || notifier == nil {
 			return rows, err
 		}

@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"time"
 
 	"github.com/rahulsharma-rks/patchclock/internal/dtrack"
 	"github.com/rahulsharma-rks/patchclock/internal/kube"
+	"github.com/rahulsharma-rks/patchclock/internal/waiver"
 )
 
 // Status says how much we know about an image. "No data" is never "safe".
@@ -16,6 +18,7 @@ type Status string
 const (
 	Exposed    Status = "Exposed"           // critical or known-exploited findings
 	NoCritical Status = "No critical found" // analysed, nothing critical or KEV
+	Waived     Status = "Waived"            // every such finding has a waiver in force
 	Unknown    Status = "Unknown"           // no SBOM, or no digest to match on
 )
 
@@ -25,7 +28,8 @@ type Row struct {
 	Status   Status
 	Critical int
 	KEV      int
-	CVEs     []string // the critical or known-exploited IDs
+	CVEs     []string        // the critical or known-exploited IDs
+	Waived   []waiver.Waiver // findings left out of the above until they expire
 }
 
 // Source supplies project and finding data.
@@ -37,7 +41,7 @@ type Source interface {
 // Build matches each image to its project by repository and digest.
 // Any error other than "not found" is returned, so that an outage can
 // never look like a clean result.
-func Build(ctx context.Context, src Source, images []kube.Image) ([]Row, error) {
+func Build(ctx context.Context, src Source, images []kube.Image, waivers waiver.List) ([]Row, error) {
 	rows := make([]Row, 0, len(images))
 	for _, img := range images {
 		row := Row{Image: img, Status: Unknown}
@@ -59,14 +63,14 @@ func Build(ctx context.Context, src Source, images []kube.Image) ([]Row, error) 
 		if err != nil {
 			return nil, err
 		}
-		summarise(&row, findings)
+		summarise(&row, findings, waivers, time.Now())
 		rows = append(rows, row)
 	}
 	sortRows(rows)
 	return rows, nil
 }
 
-func summarise(row *Row, findings []dtrack.Finding) {
+func summarise(row *Row, findings []dtrack.Finding, waivers waiver.List, now time.Time) {
 	seen := map[string]bool{}
 	for _, f := range findings {
 		v := f.Vulnerability
@@ -75,6 +79,11 @@ func summarise(row *Row, findings []dtrack.Finding) {
 			continue
 		}
 		seen[v.ID] = true
+		// Known-exploited findings are never waived.
+		if w, ok := waivers.Find(row.Namespace, row.Workload, v.ID, now); ok && !v.IsKEV {
+			row.Waived = append(row.Waived, w)
+			continue
+		}
 		if critical {
 			row.Critical++
 		}
@@ -85,16 +94,20 @@ func summarise(row *Row, findings []dtrack.Finding) {
 	}
 	sort.Strings(row.CVEs)
 
-	row.Status = NoCritical
-	if len(row.CVEs) > 0 {
+	switch {
+	case len(row.CVEs) > 0:
 		row.Status = Exposed
+	case len(row.Waived) > 0:
+		row.Status = Waived
+	default:
+		row.Status = NoCritical
 	}
 }
 
 // sortRows puts the most urgent first: known-exploited, then critical,
 // then unknown, then the rest.
 func sortRows(rows []Row) {
-	rank := map[Status]int{Exposed: 0, Unknown: 1, NoCritical: 2}
+	rank := map[Status]int{Exposed: 0, Unknown: 1, Waived: 2, NoCritical: 3}
 	sort.SliceStable(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]
 		if a.KEV != b.KEV {

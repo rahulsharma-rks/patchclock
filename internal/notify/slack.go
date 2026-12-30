@@ -64,8 +64,16 @@ type alert struct {
 // alert is only remembered after Slack accepted it.
 func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 	byOwner := map[string][]alert{}
+	forgot := false
 	for _, row := range rows {
 		key := row.Namespace + "/" + row.Workload + "/" + row.Container
+		// Forget waived CVEs, so they are reported again once the waiver ends.
+		for _, w := range row.Waived {
+			if i := slices.Index(n.sent[key], w.CVE); i >= 0 {
+				n.sent[key] = slices.Delete(n.sent[key], i, i+1)
+				forgot = true
+			}
+		}
 		var fresh []string
 		for _, cve := range row.CVEs {
 			if !slices.Contains(n.sent[key], cve) {
@@ -74,6 +82,12 @@ func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 		}
 		if len(fresh) > 0 {
 			byOwner[row.Owner] = append(byOwner[row.Owner], alert{key, row, fresh})
+		}
+	}
+
+	if forgot {
+		if err := n.save(); err != nil {
+			return err
 		}
 	}
 

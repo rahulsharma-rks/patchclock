@@ -1,0 +1,11 @@
+# Time-limited exceptions. Change this file only through a pull request.
+#
+# waivers:
+#   - cve: DEBIAN-CVE-2024-4741        # exactly as the dashboard shows it
+#     namespace: demo
+#     workload: deployment/old-web
+#     reason: Why this is acceptable for now
+#     expires: "2027-01-13"            # at most 90 days ahead
+#
+# Known-exploited (KEV) findings cannot be waived.
+waivers: []
