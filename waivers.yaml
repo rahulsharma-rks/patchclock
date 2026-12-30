@@ -8,4 +8,9 @@
 #     expires: "2027-01-13"            # at most 90 days ahead
 #
 # Known-exploited (KEV) findings cannot be waived.
-waivers: []
+waivers:
+  - cve: DEBIAN-CVE-2024-4741
+    namespace: demo
+    workload: deployment/old-web
+    reason: Demo waiver while the image upgrade is planned
+    expires: "2027-01-13"
