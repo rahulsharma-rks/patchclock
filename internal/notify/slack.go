@@ -25,6 +25,9 @@ import (
 // which is added to the KEV list later is reported a second time.
 const kevMark = "kev:"
 
+// overdueMark records that a CVE was reported as past its deadline.
+const overdueMark = "overdue:"
+
 // maxCVEs keeps a message readable; the dashboard has the full list.
 const maxCVEs = 5
 
@@ -63,6 +66,7 @@ type alert struct {
 	row       inventory.Row
 	cves      []string // not reported before
 	exploited []string // not reported before as known-exploited
+	overdue   []string // not reported before as overdue
 }
 
 // Notify sends one message per owner for findings not reported before. An
@@ -74,9 +78,11 @@ func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 		key := row.Namespace + "/" + row.Workload + "/" + row.Container
 		// Forget waived CVEs, so they are reported again once the waiver ends.
 		for _, w := range row.Waived {
-			if i := slices.Index(n.sent[key], w.CVE); i >= 0 {
-				n.sent[key] = slices.Delete(n.sent[key], i, i+1)
-				forgot = true
+			for _, id := range []string{w.CVE, overdueMark + w.CVE} {
+				if i := slices.Index(n.sent[key], id); i >= 0 {
+					n.sent[key] = slices.Delete(n.sent[key], i, i+1)
+					forgot = true
+				}
 			}
 		}
 		a := alert{key: key, row: row}
@@ -90,7 +96,12 @@ func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 				a.exploited = append(a.exploited, cve)
 			}
 		}
-		if len(a.cves) > 0 || len(a.exploited) > 0 {
+		for _, d := range row.Deadlines {
+			if d.Overdue() && !slices.Contains(n.sent[key], overdueMark+d.CVE) {
+				a.overdue = append(a.overdue, d.CVE)
+			}
+		}
+		if len(a.cves) > 0 || len(a.exploited) > 0 || len(a.overdue) > 0 {
 			byOwner[row.Owner] = append(byOwner[row.Owner], a)
 		}
 	}
@@ -129,11 +140,22 @@ func (n *Notifier) remember(a alert) {
 	for _, cve := range a.exploited {
 		ids = append(ids, kevMark+cve)
 	}
+	for _, cve := range a.overdue {
+		ids = append(ids, overdueMark+cve)
+	}
 	for _, id := range ids {
 		if !slices.Contains(n.sent[a.key], id) {
 			n.sent[a.key] = append(n.sent[a.key], id)
 		}
 	}
+}
+
+// list names the first few IDs and counts the rest.
+func list(ids []string) string {
+	if len(ids) <= maxCVEs {
+		return strings.Join(ids, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(ids[:maxCVEs], ", "), len(ids)-maxCVEs)
 }
 
 // escape stops text from the cluster being read as Slack markup, such as
@@ -145,7 +167,7 @@ func message(owner string, alerts []alert) string {
 		owner = "nobody (please claim these)"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "PatchClock: new vulnerabilities for %s\n", escape(owner))
+	fmt.Fprintf(&b, "PatchClock: vulnerabilities to fix for %s\n", escape(owner))
 	for _, a := range alerts {
 		fmt.Fprintf(&b, "- %s/%s (%s)\n",
 			escape(a.row.Namespace), escape(a.row.Workload), escape(a.row.Image.Image))
@@ -159,15 +181,15 @@ func message(owner string, alerts []alert) string {
 				rest = append(rest, cve)
 			}
 		}
-		if len(rest) == 0 {
-			continue
+		if len(rest) > 0 {
+			fmt.Fprintf(&b, "    %d new critical: %s\n", len(rest), escape(list(rest)))
 		}
-		total, more := len(rest), ""
-		if total > maxCVEs {
-			more = fmt.Sprintf(" and %d more", total-maxCVEs)
-			rest = rest[:maxCVEs]
+		if len(a.overdue) > 0 {
+			fmt.Fprintf(&b, "    %d OVERDUE: %s\n", len(a.overdue), escape(list(a.overdue)))
 		}
-		fmt.Fprintf(&b, "    %d new critical: %s%s\n", total, escape(strings.Join(rest, ", ")), more)
+		if next := a.row.Next(); next != nil && !next.Overdue() {
+			fmt.Fprintf(&b, "    Next deadline: %s (%d days left)\n", next.Due, next.Days)
+		}
 	}
 	return b.String()
 }

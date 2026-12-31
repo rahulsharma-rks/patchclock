@@ -127,3 +127,33 @@ func TestAlertsAgainWhenExploited(t *testing.T) {
 		t.Errorf("want the escalation named: %s", messages[1])
 	}
 }
+
+func TestAlertsOnceWhenOverdue(t *testing.T) {
+	var messages []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		messages = append(messages, string(body))
+	}))
+	defer srv.Close()
+	n, err := New(srv.URL, filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	due := func(days int) []inventory.Row {
+		r := rows("CVE-1")
+		r[0].Deadlines = []inventory.Deadline{{CVE: "CVE-1", Due: "2027-01-31", Days: days}}
+		return r
+	}
+
+	for _, state := range [][]inventory.Row{due(30), due(1), due(-1), due(-2)} {
+		if err := n.Notify(context.Background(), state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(messages) != 2 {
+		t.Fatalf("sent %d messages: %q", len(messages), messages)
+	}
+	if !strings.Contains(messages[0], "30 days left") || !strings.Contains(messages[1], "1 OVERDUE: CVE-1") {
+		t.Errorf("messages: %q", messages)
+	}
+}

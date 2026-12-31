@@ -57,6 +57,7 @@ func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 		}{
 			{"patchclock_workload_critical", "Critical CVEs not waived.", func(r inventory.Row) int { return r.Critical }},
 			{"patchclock_workload_kev", "Known-exploited CVEs.", func(r inventory.Row) int { return r.KEV }},
+			{"patchclock_workload_overdue", "CVEs past their fix-by date.", func(r inventory.Row) int { return r.Overdue() }},
 			{"patchclock_workload_waived", "CVEs hidden by a waiver.", func(r inventory.Row) int { return len(r.Waived) }},
 		}
 		for _, m := range perWorkload {
