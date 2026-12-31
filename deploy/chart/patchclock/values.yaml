@@ -18,3 +18,14 @@ waivers: ""
 
 # Holds the alert and deadline state.
 storage: 64Mi
+
+# Scan what is running and upload the SBOMs from inside the cluster. It uses
+# DT_API_KEY from the same Secret.
+sbomUpload:
+  enabled: false
+  schedule: "17 */6 * * *"
+  # The architecture of your nodes.
+  platform: linux/amd64
+  kubectlImage: alpine/kubectl:1.36.1
+  trivyImage: aquasec/trivy:0.77.0
+  curlImage: curlimages/curl:8.18.0

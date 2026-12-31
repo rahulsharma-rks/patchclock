@@ -89,6 +89,10 @@ kubectl -n patchclock port-forward deployment/patchclock 8090:8090
 
 A merged waiver takes effect after `git pull` and `helm upgrade` with the same `--set-file`. SBOM uploads still run from `scripts/upload-sboms.sh`.
 
+## Run it on EKS
+
+[`deploy/terraform`](deploy/terraform) creates a VPC and a small EKS cluster, and [`deploy/eks`](deploy/eks) runs Dependency-Track inside it. Add `--set sbomUpload.enabled=true` to the chart to scan and upload from the cluster. It is meant to be created, tried and destroyed: delete the `dtrack` and `patchclock` namespaces before `terraform destroy`, or their disks stay behind.
+
 ## Metrics
 
 PatchClock serves Prometheus metrics at `/metrics`. To run Prometheus and Grafana next to it:
