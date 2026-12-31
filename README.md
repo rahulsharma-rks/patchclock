@@ -32,6 +32,10 @@ Each running image is matched by repository and digest, not by tag, because a ta
 
 Set `patchclock.io/owner` on a namespace, or on a pod template to override it. PatchClock sends one Slack message per owner, listing only CVEs it has not sent before for that workload. If a reported CVE is later added to the KEV list, it is sent again, marked as known-exploited. Sidecars are included, and Jobs started by a CronJob are reported under the CronJob's name. Alerts are on when `SLACK_WEBHOOK_URL` is set.
 
+## Deadlines
+
+Every listed finding must be fixed within 30 days of PatchClock first seeing it (`FIX_DAYS`). A known-exploited one is due on [CISA's date](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) if that is earlier, which for an old CVE can already be in the past. The dashboard shows what is due next, Slack reports a finding once more when it becomes overdue, and Prometheus alerts on it. A waiver does not restart the clock. A finding is forgotten 30 days after it was last seen.
+
 ## Waivers
 
 Add an entry to [`waivers.yaml`](waivers.yaml) in a pull request: CVE, namespace, workload, reason and expiry date. The `test` check rejects a missing reason, a misspelled field or a date more than 90 days ahead. When a waiver expires the finding returns and its owner is alerted again. Known-exploited findings cannot be waived.
@@ -115,9 +119,12 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 | `SLACK_WEBHOOK_URL` | unset, alerts off |
 | `ALERT_STATE_FILE` | `.patchclock-alerts.json` |
 | `WAIVERS_FILE` | `waivers.yaml` |
+| `FIX_DAYS` | `30` |
+| `DEADLINE_STATE_FILE` | `.patchclock-deadlines.json` |
 
 ## Known limits
 
+- The clock starts when PatchClock first sees a finding, not when the CVE was published or the image deployed.
 - No login, so it listens on localhost only.
 - All teams share one Slack channel.
 - Waivers are read from the local file, so a merged change applies after `git pull`.

@@ -19,3 +19,7 @@ groups:
         expr: patchclock_workload_kev > 0
         annotations:
           summary: '{{ $labels.namespace }}/{{ $labels.workload }} runs a known-exploited CVE'
+      - alert: FindingOverdue
+        expr: patchclock_workload_overdue > 0
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.workload }} has findings past their fix-by date'

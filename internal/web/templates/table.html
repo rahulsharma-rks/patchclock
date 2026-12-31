@@ -16,7 +16,7 @@
       <thead>
         <tr>
           <th>Status</th><th>Namespace</th><th>Workload</th><th>Owner</th><th>Image</th>
-          <th>KEV</th><th>Critical</th><th>CVEs</th>
+          <th>KEV</th><th>Critical</th><th>Fix by</th><th>CVEs</th>
         </tr>
       </thead>
       <tbody>
@@ -30,18 +30,24 @@
             <td>{{if .Owner}}{{.Owner}}{{else}}<span class="muted">none</span>{{end}}</td>
             <td>{{.Image.Image}}</td>
             {{if eq .Status "Unknown"}}
-              <td>-</td><td>-</td><td>-</td>
+              <td>-</td><td>-</td><td>-</td><td>-</td>
             {{else}}
               <td>{{.KEV}}</td>
               <td>{{.Critical}}</td>
               <td>
-                {{if .CVEs}}<details><summary>Show</summary>{{range .CVEs}}<div>{{.}}</div>{{end}}</details>{{end}}
+                {{with .Next}}{{.Due}}
+                  {{if .Overdue}}<div class="exposed">{{.Late}} days overdue</div>{{else}}<div class="muted">{{.Days}} days left</div>{{end}}
+                {{else}}-{{end}}
+                {{with .Overdue}}<div class="muted">{{.}} overdue</div>{{end}}
+              </td>
+              <td>
+                {{if .CVEs}}<details><summary>Show</summary>{{range .Deadlines}}<div>{{.CVE}} <span class="muted">by {{.Due}}</span></div>{{end}}</details>{{end}}
                 {{if .Waived}}<details><summary>{{len .Waived}} waived</summary>{{range .Waived}}<div>{{.CVE}} <span class="muted">until {{.Expires}}: {{.Reason}}</span></div>{{end}}</details>{{end}}
               </td>
             {{end}}
           </tr>
         {{else}}
-          <tr><td colspan="8">No running pods found.</td></tr>
+          <tr><td colspan="9">No running pods found.</td></tr>
         {{end}}
       </tbody>
     </table>

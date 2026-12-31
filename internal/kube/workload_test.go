@@ -59,3 +59,18 @@ func TestJobPodsAreNamedAfterTheirCronJob(t *testing.T) {
 		t.Errorf("workloads = %s", got)
 	}
 }
+
+func TestStoppingPodOfADeletedJobIsLeftOut(t *testing.T) {
+	stopping := pod("a", nil)
+	stopping.OwnerReferences = []metav1.OwnerReference{{Kind: "Job", Name: "report-29012345"}}
+	now := metav1.Now()
+	stopping.DeletionTimestamp = &now
+
+	images, err := RunningImages(context.Background(), fake.NewSimpleClientset(stopping))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != 0 {
+		t.Errorf("images = %+v, want none", images)
+	}
+}

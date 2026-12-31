@@ -29,7 +29,7 @@ type Source struct {
 	http *http.Client
 
 	mu     sync.Mutex
-	ids    map[string]bool
+	ids    map[string]string // CVE ID -> CISA's due date
 	loaded time.Time
 }
 
@@ -54,8 +54,8 @@ func (s *Source) Findings(ctx context.Context, projectUUID string) ([]dtrack.Fin
 	}
 	for i := range findings {
 		v := &findings[i].Vulnerability
-		if ids[cveID(v.ID)] {
-			v.IsKEV = true
+		if due, ok := ids[cveID(v.ID)]; ok {
+			v.IsKEV, v.KEVDue = true, due
 		}
 	}
 	return findings, nil
@@ -69,7 +69,7 @@ func cveID(id string) string {
 // catalog returns the cached catalogue, refreshing it when it is old. An
 // old copy is better than none. With no copy at all it returns an error,
 // so that "not checked" is never shown as "not exploited".
-func (s *Source) catalog(ctx context.Context) (map[string]bool, error) {
+func (s *Source) catalog(ctx context.Context) (map[string]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -89,7 +89,7 @@ func (s *Source) catalog(ctx context.Context) (map[string]bool, error) {
 	return ids, nil
 }
 
-func (s *Source) fetch(ctx context.Context) (map[string]bool, error) {
+func (s *Source) fetch(ctx context.Context) (map[string]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,8 @@ func (s *Source) fetch(ctx context.Context) (map[string]bool, error) {
 
 	var body struct {
 		Vulnerabilities []struct {
-			CVEID string `json:"cveID"`
+			CVEID   string `json:"cveID"`
+			DueDate string `json:"dueDate"`
 		} `json:"vulnerabilities"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
@@ -114,9 +115,9 @@ func (s *Source) fetch(ctx context.Context) (map[string]bool, error) {
 	if len(body.Vulnerabilities) == 0 {
 		return nil, fmt.Errorf("catalogue is empty")
 	}
-	ids := make(map[string]bool, len(body.Vulnerabilities))
+	ids := make(map[string]string, len(body.Vulnerabilities))
 	for _, v := range body.Vulnerabilities {
-		ids[v.CVEID] = true
+		ids[v.CVEID] = v.DueDate
 	}
 	return ids, nil
 }

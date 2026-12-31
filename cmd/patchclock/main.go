@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/rahulsharma-rks/patchclock/internal/deadline"
 	"github.com/rahulsharma-rks/patchclock/internal/dtrack"
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
 	"github.com/rahulsharma-rks/patchclock/internal/kev"
@@ -51,6 +53,15 @@ func run() error {
 
 	waiverFile := env("WAIVERS_FILE", "waivers.yaml")
 
+	fixDays, err := strconv.Atoi(env("FIX_DAYS", "30"))
+	if err != nil {
+		return errors.New("FIX_DAYS must be a whole number of days")
+	}
+	deadlines, err := deadline.New(env("DEADLINE_STATE_FILE", ".patchclock-deadlines.json"), fixDays)
+	if err != nil {
+		return err
+	}
+
 	// Alerts are off unless a webhook is set.
 	var notifier *notify.Notifier
 	if webhook := os.Getenv("SLACK_WEBHOOK_URL"); webhook != "" {
@@ -75,8 +86,15 @@ func run() error {
 			slog.Error("waivers ignored", "error", err)
 		}
 		rows, err := inventory.Build(ctx, source, images, waivers)
-		if err != nil || notifier == nil {
-			return rows, err
+		if err != nil {
+			return nil, err
+		}
+		// The results are still right if the state cannot be saved.
+		if err := deadlines.Apply(rows, time.Now()); err != nil {
+			slog.Error("deadlines not saved", "error", err)
+		}
+		if notifier == nil {
+			return rows, nil
 		}
 		// A Slack outage must not hide the results. Unsent alerts are
 		// retried on the next sync.

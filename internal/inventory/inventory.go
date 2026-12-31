@@ -31,6 +31,41 @@ type Row struct {
 	CVEs     []string        // the critical or known-exploited IDs
 	KEVIDs   []string        // those of CVEs that are known-exploited
 	Waived   []waiver.Waiver // findings left out of the above until they expire
+
+	KEVDue    map[string]string // CISA's fix-by date for each of KEVIDs
+	Deadlines []Deadline        // one per CVE, most urgent first
+}
+
+// Deadline is the date one finding has to be fixed by.
+type Deadline struct {
+	CVE  string
+	Due  string // YYYY-MM-DD (UTC)
+	Days int    // days left; negative once it is overdue
+}
+
+// Overdue reports whether the date has passed.
+func (d Deadline) Overdue() bool { return d.Days < 0 }
+
+// Late is how many days overdue it is.
+func (d Deadline) Late() int { return -d.Days }
+
+// Next is the most urgent deadline, or nil if there is none.
+func (r Row) Next() *Deadline {
+	if len(r.Deadlines) == 0 {
+		return nil
+	}
+	return &r.Deadlines[0]
+}
+
+// Overdue counts the findings whose date has passed.
+func (r Row) Overdue() int {
+	n := 0
+	for _, d := range r.Deadlines {
+		if d.Overdue() {
+			n++
+		}
+	}
+	return n
 }
 
 // Source supplies project and finding data.
@@ -91,6 +126,10 @@ func summarise(row *Row, findings []dtrack.Finding, waivers waiver.List, now tim
 		if v.IsKEV {
 			row.KEV++
 			row.KEVIDs = append(row.KEVIDs, v.ID)
+			if row.KEVDue == nil {
+				row.KEVDue = map[string]string{}
+			}
+			row.KEVDue[v.ID] = v.KEVDue
 		}
 		row.CVEs = append(row.CVEs, v.ID)
 	}

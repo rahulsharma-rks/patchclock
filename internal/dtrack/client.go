@@ -33,6 +33,7 @@ type Finding struct {
 		ID       string `json:"vulnId"`
 		Severity string `json:"severity"`
 		IsKEV    bool   `json:"isKev"`
+		KEVDue   string `json:"-"` // CISA's fix-by date, set by package kev
 	} `json:"vulnerability"`
 }
 

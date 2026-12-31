@@ -2,7 +2,7 @@
   "uid": "patchclock",
   "title": "PatchClock",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-6h",
@@ -239,6 +239,38 @@
           },
           "expr": "increase(patchclock_alert_failures_total[15m])",
           "legendFormat": "alert"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Overdue findings by owner",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (owner) (patchclock_workload_overdue)",
+          "legendFormat": "{{owner}}"
         }
       ]
     }

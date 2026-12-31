@@ -77,7 +77,9 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		return nil, fmt.Errorf("list jobs: %w", err)
 	}
 	cronJob := map[string]string{} // namespace/job -> cronjob
+	jobExists := map[string]bool{}
 	for _, job := range jobs.Items {
+		jobExists[job.Namespace+"/"+job.Name] = true
 		for _, ref := range job.OwnerReferences {
 			if ref.Kind == "CronJob" {
 				cronJob[job.Namespace+"/"+job.Name] = ref.Name
@@ -94,7 +96,14 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		}
 		workload := workloadName(pod)
 		if name, ok := strings.CutPrefix(workload, "job/"); ok {
-			if parent := cronJob[pod.Namespace+"/"+name]; parent != "" {
+			parent, found := cronJob[pod.Namespace+"/"+name], jobExists[pod.Namespace+"/"+name]
+			// Deleting a CronJob removes its Job while the pod is still
+			// stopping. Its real name can no longer be known, and reporting
+			// the Job's name would raise a new alert for a pod on its way out.
+			if !found && pod.DeletionTimestamp != nil {
+				continue
+			}
+			if parent != "" {
 				workload = "cronjob/" + parent
 			}
 		}
