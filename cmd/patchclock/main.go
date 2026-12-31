@@ -36,7 +36,12 @@ func run() error {
 		return errors.New("DT_API_KEY is not set")
 	}
 	dtURL := env("DT_URL", "http://localhost:8080")
-	kubeContext := env("KUBE_CONTEXT", "kind-patchclock")
+	// Inside a pod the default is the pod's own cluster, not a kubeconfig.
+	defaultContext := "kind-patchclock"
+	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+		defaultContext = ""
+	}
+	kubeContext := env("KUBE_CONTEXT", defaultContext)
 	// Localhost only: there is no login yet.
 	addr := env("LISTEN_ADDR", "127.0.0.1:8090")
 

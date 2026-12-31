@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-waivers
+  namespace: {{ .Release.Namespace }}
+data:
+  waivers.yaml: {{ .Values.waivers | quote }}

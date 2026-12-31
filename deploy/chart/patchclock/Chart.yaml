@@ -1,0 +1,5 @@
+apiVersion: v2
+name: patchclock
+description: Shows which running images are exposed to risky CVEs, and who must fix them.
+type: application
+version: 0.1.0

@@ -70,7 +70,24 @@ Error from server: admission webhook "ivpol.validate.kyverno.svc-fail-finegraine
 Policy verify-patchclock-image failed: image is not signed by the PatchClock CI workflow on main
 ```
 
-The policy covers PatchClock images in the `demo` namespace only. Other images are not checked.
+The policy covers PatchClock images in the `demo` and `patchclock` namespaces only. Other images are not checked.
+
+## Run it in the cluster
+
+The chart in [`deploy/chart/patchclock`](deploy/chart/patchclock) runs PatchClock with a read-only service account and a volume for its state.
+
+```bash
+kubectl create namespace patchclock
+kubectl -n patchclock create secret generic patchclock \
+  --from-literal=DT_API_KEY="$DT_API_KEY" \
+  --from-literal=SLACK_WEBHOOK_URL="$SLACK_WEBHOOK_URL"
+helm install patchclock deploy/chart/patchclock -n patchclock \
+  --set image.digest=sha256:... \
+  --set-file waivers=waivers.yaml
+kubectl -n patchclock port-forward deployment/patchclock 8090:8090
+```
+
+A merged waiver takes effect after `git pull` and `helm upgrade` with the same `--set-file`. SBOM uploads still run from `scripts/upload-sboms.sh`.
 
 ## Metrics
 
@@ -152,7 +169,7 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - kind's built-in system images are not in a registry, so they stay Unknown.
 - Findings with no severity rating are not shown unless they are known-exploited.
 - A newly uploaded SBOM can briefly show "No critical found" while it is being analysed.
-- The image is published and signed, but cannot yet run inside a cluster.
+- The chart has one replica and no login. Reach the page with `kubectl port-forward`.
 
 ## Roadmap
 
@@ -163,4 +180,5 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] Cosign signing and SBOM attestations
 - [x] Signature check at deploy time with Kyverno
 - [x] Prometheus and Grafana
-- [ ] Helm, Terraform and EKS
+- [x] Helm chart
+- [ ] Terraform and EKS
