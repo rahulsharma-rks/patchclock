@@ -48,6 +48,7 @@ func New(collect Collector) (*Server, error) {
 		"imageName":     imageName,
 		"imageRegistry": imageRegistry,
 		"statusClass":   statusClass,
+		"cveURL":        cveURL,
 	}).ParseFS(files, "templates/*.html")
 	if err != nil {
 		return nil, err

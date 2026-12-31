@@ -8,8 +8,12 @@
   function apply() {
     document.documentElement.dataset.theme = theme;
     var button = document.getElementById("theme");
-    // The button names the theme you would switch to.
-    if (button) button.textContent = theme === "dark" ? "Light" : "Dark";
+    // The icon and label are for the theme you would switch to.
+    if (button) {
+      var label = "Switch to " + (theme === "dark" ? "light" : "dark") + " theme";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+    }
   }
 
   apply();

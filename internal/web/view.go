@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
@@ -58,4 +59,32 @@ func statusClass(status inventory.Status) string {
 	default:
 		return "clear"
 	}
+}
+
+// Urgent is the finding to fix first.
+type Urgent struct {
+	Row      inventory.Row
+	Deadline inventory.Deadline
+}
+
+// First is the finding with the earliest deadline, which is the most overdue
+// one if any are late. It is nil when no finding has a deadline.
+func (s Snapshot) First() *Urgent {
+	var first *Urgent
+	// Rows arrive with known-exploited ones first, so those win a tie.
+	for _, r := range s.Rows {
+		if d := r.Next(); d != nil && (first == nil || d.Days < first.Deadline.Days) {
+			first = &Urgent{Row: r, Deadline: *d}
+		}
+	}
+	return first
+}
+
+// cveURL is the public page for a finding. NVD only knows CVE IDs; OSV has
+// the others, such as ALPINE-CVE and GHSA.
+func cveURL(id string) string {
+	if strings.HasPrefix(id, "CVE-") {
+		return "https://nvd.nist.gov/vuln/detail/" + url.PathEscape(id)
+	}
+	return "https://osv.dev/vulnerability/" + url.PathEscape(id)
 }

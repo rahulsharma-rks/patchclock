@@ -11,54 +11,80 @@
   {{if .LastSync.IsZero}}
     <p class="empty">No successful sync yet.</p>
   {{else}}
+    {{with .First}}
+      <section class="first{{if .Deadline.Overdue}} late-strip{{end}}">
+        <div class="when">
+          {{if .Deadline.Overdue}}<strong>{{.Deadline.Late}}</strong> days overdue{{else}}<strong>{{.Deadline.Days}}</strong> days left{{end}}
+        </div>
+        <div>
+          <h2>Fix first: {{.Row.Workload}}</h2>
+          <p><a href="{{cveURL .Deadline.CVE}}" target="_blank" rel="noopener noreferrer"><code>{{.Deadline.CVE}}</code></a>{{if index .Row.KEVDue .Deadline.CVE}} <span class="tag">KEV</span>{{end}} in <code>{{imageName .Row.Image.Image}}</code>, namespace {{.Row.Namespace}}. Due {{.Deadline.Due}}. Owner: {{if .Row.Owner}}{{.Row.Owner}}{{else}}unclaimed{{end}}.</p>
+        </div>
+      </section>
+    {{end}}
     {{with .Totals}}
     <nav class="cards" aria-label="Filter the table">
-      <button type="button" class="card" data-filter="all"><span>{{.All}}</span>Containers</button>
-      <button type="button" class="card exposed" data-filter="exposed"><span>{{.Exposed}}</span>Exposed</button>
+      <button type="button" class="card overdue{{if .Overdue}} alarm{{end}}" data-filter="overdue"><span>{{.Overdue}}</span>Overdue</button>
       <button type="button" class="card kev" data-filter="kev"><span>{{.KEV}}</span>Known exploited</button>
-      <button type="button" class="card overdue" data-filter="overdue"><span>{{.Overdue}}</span>Overdue</button>
+      <button type="button" class="card exposed" data-filter="exposed"><span>{{.Exposed}}</span>Exposed</button>
       <button type="button" class="card unknown" data-filter="unknown"><span>{{.Unknown}}</span>Unknown</button>
     </nav>
     {{end}}
-    <p class="synced">Last synced <time datetime="{{.LastSync.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.LastSync.UTC.Format "02 Jan 2006 15:04:05 MST"}}</time></p>
+    <p class="synced"><button type="button" class="all" data-filter="all">{{.Totals.All}} containers</button>. Last synced <time datetime="{{.LastSync.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.LastSync.UTC.Format "02 Jan 2006 15:04:05 MST"}}</time></p>
     <div class="panel">
     <table>
       <thead>
         <tr>
-          <th>Status</th><th>Workload</th><th>Owner</th><th>Image</th>
-          <th class="num">KEV</th><th class="num">Critical</th><th>Fix by</th><th>CVEs</th>
+          <th>Status</th><th>Workload</th><th>Fix by</th><th>Owner</th><th>Image</th>
+          <th class="num">KEV</th><th class="num">Critical</th><th>CVEs</th>
         </tr>
       </thead>
       <tbody>
-        {{range $row := .Rows}}
-          <tr class="row {{statusClass .Status}}{{if gt .KEV 0}} kev{{end}}{{if gt .Overdue 0}} overdue{{end}}">
-            <td><span class="pill {{statusClass .Status}}">{{.Status}}</span></td>
-            <td><strong>{{.Workload}}</strong><div class="muted">{{.Namespace}} · {{.Container}}</div></td>
-            <td class="owner">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">Unclaimed</span>{{end}}</td>
-            <td title="{{.Image.Image}}"><code>{{imageName .Image.Image}}</code><div class="muted small">{{imageRegistry .Image.Image}}</div></td>
-            {{if eq .Status "Unknown"}}
-              <td class="num muted">-</td><td class="num muted">-</td><td class="muted">-</td><td class="muted">No scan data</td>
-            {{else}}
-              <td class="num"><span class="count{{if gt .KEV 0}} kev{{end}}">{{.KEV}}</span></td>
-              <td class="num"><span class="count{{if gt .Critical 0}} critical{{end}}">{{.Critical}}</span></td>
-              <td class="due">
-                {{with .Next}}{{.Due}}
-                  {{if .Overdue}}<div class="late">{{.Late}} days overdue</div>{{else}}<div class="muted">{{.Days}} days left</div>{{end}}
-                {{else}}<span class="muted">-</span>{{end}}
-                {{with .Overdue}}<div class="muted small">{{.}} overdue</div>{{end}}
-              </td>
-              <td class="cves">
-                {{if .CVEs}}<details data-key="{{.Namespace}}/{{.Workload}}/{{.Container}}/open"><summary>Show {{len .CVEs}}</summary>{{range .Deadlines}}<div class="cve"><code>{{.CVE}}</code> <span class="muted">by {{.Due}}</span>{{if index $row.KEVDue .CVE}} <span class="tag">KEV</span>{{end}}</div>{{end}}</details>{{end}}
-                {{if .Waived}}<details data-key="{{.Namespace}}/{{.Workload}}/{{.Container}}/waived"><summary>{{len .Waived}} waived</summary>{{range .Waived}}<div class="cve"><code>{{.CVE}}</code> <span class="muted">until {{.Expires}}: {{.Reason}}</span></div>{{end}}</details>{{end}}
-              </td>
-            {{end}}
+        {{range .Rows}}{{if eq .Status "Exposed"}}{{template "row" .}}{{end}}{{end}}
+        {{with .Totals.Unknown}}
+          <tr class="group">
+            <td colspan="8"><button type="button" id="unknown-toggle" aria-expanded="true">{{.}} not checked: no scan data</button></td>
           </tr>
-        {{else}}
+        {{end}}
+        {{range .Rows}}{{if eq .Status "Unknown"}}{{template "row" .}}{{end}}{{end}}
+        {{range .Rows}}{{if and (ne .Status "Exposed") (ne .Status "Unknown")}}{{template "row" .}}{{end}}{{end}}
+        {{if not .Rows}}
           <tr><td colspan="8" class="empty">No running pods found.</td></tr>
+        {{else}}
+          <tr id="no-match" hidden><td colspan="8" class="empty">No containers match this filter.</td></tr>
         {{end}}
       </tbody>
     </table>
     </div>
   {{end}}
 </div>
+{{end}}
+
+{{define "row"}}
+<tr class="row {{statusClass .Status}}{{if gt .KEV 0}} kev{{end}}{{if gt .Overdue 0}} overdue{{end}}">
+  <td><span class="pill {{statusClass .Status}}">{{.Status}}</span></td>
+  <td><strong>{{.Workload}}</strong><div class="muted">{{.Namespace}} · {{.Container}}</div></td>
+  <td class="due">
+    {{if eq .Status "Unknown"}}<span class="muted">-</span>{{else}}
+      {{with .Next}}
+        {{if .Overdue}}<div class="late">{{.Late}} days overdue</div>{{else}}<div>{{.Days}} days left</div>{{end}}
+        <div class="muted small">{{.Due}}</div>
+      {{else}}<span class="muted">-</span>{{end}}
+      {{if gt .Overdue 1}}<div class="muted small">{{.Overdue}} findings overdue</div>{{end}}
+    {{end}}
+  </td>
+  <td class="owner">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">Unclaimed</span>{{end}}</td>
+  <td title="{{.Image.Image}}"><code>{{imageName .Image.Image}}</code><div class="muted small">{{imageRegistry .Image.Image}}</div></td>
+  {{if eq .Status "Unknown"}}
+    <td class="num muted">-</td><td class="num muted">-</td><td class="muted">No scan data</td>
+  {{else}}
+    <td class="num"><span class="count{{if gt .KEV 0}} kev{{end}}">{{.KEV}}</span></td>
+    <td class="num"><span class="count{{if gt .Critical 0}} critical{{end}}">{{.Critical}}</span></td>
+    <td class="cves">
+      {{$row := .}}
+      {{if .CVEs}}<details data-key="{{.Namespace}}/{{.Workload}}/{{.Container}}/open"><summary>Show {{len .CVEs}}</summary>{{range .Deadlines}}<div class="cve"><a href="{{cveURL .CVE}}" target="_blank" rel="noopener noreferrer"><code>{{.CVE}}</code></a> <span class="muted">by {{.Due}}</span>{{if index $row.KEVDue .CVE}} <span class="tag">KEV</span>{{end}}</div>{{end}}</details>{{end}}
+      {{if .Waived}}<details data-key="{{.Namespace}}/{{.Workload}}/{{.Container}}/waived"><summary>{{len .Waived}} waived</summary>{{range .Waived}}<div class="cve"><a href="{{cveURL .CVE}}" target="_blank" rel="noopener noreferrer"><code>{{.CVE}}</code></a> <span class="muted">until {{.Expires}}: {{.Reason}}</span></div>{{end}}</details>{{end}}
+    </td>
+  {{end}}
+</tr>
 {{end}}
