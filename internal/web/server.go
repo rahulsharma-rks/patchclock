@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
@@ -36,6 +37,9 @@ type Server struct {
 	mu       sync.RWMutex
 	snapshot Snapshot
 	maxAge   time.Duration // zero until Run sets it
+
+	syncFailures  uint64 // guarded by mu
+	alertFailures atomic.Uint64
 }
 
 // New parses the templates and returns a server.
@@ -59,6 +63,7 @@ func (s *Server) Sync(ctx context.Context) {
 	if err != nil {
 		slog.Error("sync failed", "error", err)
 		s.snapshot.Error = err.Error()
+		s.syncFailures++
 		return
 	}
 	s.snapshot = Snapshot{Rows: rows, LastSync: time.Now()}
@@ -93,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /{$}", s.render("index.html"))
 	mux.HandleFunc("GET /rows", s.render("table"))
+	mux.HandleFunc("GET /metrics", s.metrics)
 	return mux
 }
 

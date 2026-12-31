@@ -1,0 +1,28 @@
+# Run: promtool test rules rules_test.yml
+rule_files:
+  - rules.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'up{job="patchclock"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PatchClockDown
+        exp_alerts:
+          - exp_labels:
+              job: patchclock
+            exp_annotations:
+              summary: Prometheus cannot reach PatchClock
+  - interval: 30s
+    input_series:
+      - series: patchclock_last_successful_sync_timestamp_seconds
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: PatchClockSyncStale
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: No successful sync for over 5 minutes

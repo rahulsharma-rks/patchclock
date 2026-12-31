@@ -49,6 +49,16 @@ cosign verify "$IMAGE" --certificate-identity "$ID" --certificate-oidc-issuer "$
 cosign verify-attestation "$IMAGE" --type cyclonedx --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER"
 ```
 
+## Metrics
+
+PatchClock serves Prometheus metrics at `/metrics`. To run Prometheus and Grafana next to it:
+
+```bash
+docker compose -f deploy/monitoring/docker-compose.yml up -d
+```
+
+Grafana is at http://localhost:3000 (`admin` / `admin`, then change it) with a PatchClock dashboard. Alert rules show at http://localhost:9090/alerts; no Alertmanager is set up, so they do not send notifications.
+
 ## Decisions worth explaining
 
 - **A failed sync is shown, not hidden.** The page keeps the last results and says they may be out of date.
@@ -126,5 +136,5 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] Time-limited waivers by pull request
 - [x] Cosign signing and SBOM attestations
 - [ ] Enforce at deploy time with Argo CD and Kyverno
-- [ ] Prometheus and Grafana
+- [x] Prometheus and Grafana
 - [ ] Helm, Terraform and EKS
