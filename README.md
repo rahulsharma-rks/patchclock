@@ -53,6 +53,25 @@ cosign verify "$IMAGE" --certificate-identity "$ID" --certificate-oidc-issuer "$
 cosign verify-attestation "$IMAGE" --type cyclonedx --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER"
 ```
 
+## Enforce signatures in the cluster
+
+A signature only helps if something checks it. [`deploy/kyverno`](deploy/kyverno/verify-patchclock-image.yaml) makes [Kyverno](https://kyverno.io/) refuse any PatchClock image that this repository's CI did not sign on `main`.
+
+```bash
+helm repo add kyverno https://kyverno.github.io/kyverno/
+helm install kyverno kyverno/kyverno -n kyverno --create-namespace --wait
+kubectl apply -f deploy/kyverno/verify-patchclock-image.yaml
+```
+
+Tested with Kyverno 1.20.0 on kind. An unsigned image pushed under the same name is rejected:
+
+```text
+Error from server: admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-verify-patchclock-image" denied the request:
+Policy verify-patchclock-image failed: image is not signed by the PatchClock CI workflow on main
+```
+
+The policy covers PatchClock images in the `demo` namespace only. Other images are not checked.
+
 ## Metrics
 
 PatchClock serves Prometheus metrics at `/metrics`. To run Prometheus and Grafana next to it:
@@ -133,7 +152,7 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - kind's built-in system images are not in a registry, so they stay Unknown.
 - Findings with no severity rating are not shown unless they are known-exploited.
 - A newly uploaded SBOM can briefly show "No critical found" while it is being analysed.
-- The image is published and signed, but cannot yet run inside a cluster, and nothing blocks an unsigned one.
+- The image is published and signed, but cannot yet run inside a cluster.
 
 ## Roadmap
 
@@ -142,6 +161,6 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] Workload owners and Slack alerts
 - [x] Time-limited waivers by pull request
 - [x] Cosign signing and SBOM attestations
-- [ ] Enforce at deploy time with Argo CD and Kyverno
+- [x] Signature check at deploy time with Kyverno
 - [x] Prometheus and Grafana
 - [ ] Helm, Terraform and EKS
