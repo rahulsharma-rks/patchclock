@@ -1,7 +1,120 @@
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --text: #171a1f;
+  --muted: #646b78;
+  --line: #e4e7ec;
+  --red: #b42318;
+  --red-bg: #fee4e2;
+  --amber: #93540a;
+  --amber-bg: #fdf0d5;
+  --green: #0b6b4a;
+  --green-bg: #dcf5e9;
+  --blue: #2a5bd7;
+  --header: #101828;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --line: #2a313c;
+  --red: #ff8a80;
+  --red-bg: #3d1716;
+  --amber: #f2c063;
+  --amber-bg: #36290f;
+  --green: #5fd3a6;
+  --green-bg: #0f3025;
+  --blue: #7ea6ff;
+  --header: #010409;
+  color-scheme: dark;
+}
+
 body {
-  font-family: system-ui, sans-serif;
-  margin: 2rem;
-  color: #1c1c1c;
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  background: var(--header);
+  color: #fff;
+  padding: 1.25rem 2rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+header p {
+  margin: 0.15rem 0 0;
+  color: #aab2c0;
+}
+
+main {
+  padding: 1.5rem 2rem 3rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.85rem;
+}
+
+.card {
+  font: inherit;
+  color: var(--muted);
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+}
+
+.card span {
+  display: block;
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.card.exposed span,
+.card.kev span,
+.card.overdue span {
+  color: var(--red);
+}
+
+.card.unknown span {
+  color: var(--amber);
+}
+
+.card[aria-pressed="true"] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+
+.synced {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-x: auto;
 }
 
 table {
@@ -11,28 +124,142 @@ table {
 
 th,
 td {
-  border-bottom: 1px solid #ddd;
-  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.7rem 0.9rem;
   text-align: left;
   vertical-align: top;
 }
 
+th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+tr.row.exposed td:first-child {
+  box-shadow: inset 3px 0 0 var(--red);
+}
+
+.num {
+  text-align: center;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
 .muted {
-  color: #666;
+  color: var(--muted);
 }
 
-.exposed {
-  color: #a40000;
+.small {
+  font-size: 0.8rem;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill.exposed,
+.count.critical {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.pill.unknown {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.pill.clear {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.pill.waived {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.count.kev {
+  background: var(--red);
+  color: var(--panel);
+}
+
+.due {
+  white-space: nowrap;
+}
+
+.late {
+  color: var(--red);
   font-weight: 600;
 }
 
-.unknown {
-  color: #8a5a00;
-  font-weight: 600;
+.cves {
+  min-width: 14rem;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--blue);
+  white-space: nowrap;
+}
+
+.cve {
+  margin-top: 0.3rem;
 }
 
 .error {
-  background: #fdecea;
-  border: 1px solid #a40000;
+  background: var(--red-bg);
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 8px;
   padding: 0.75rem;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.owner {
+  white-space: nowrap;
+}
+
+.tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 4px;
+  padding: 0 0.25rem;
+}
+
+#theme {
+  margin-left: auto;
+  font: inherit;
+  color: #fff;
+  background: transparent;
+  border: 1px solid #4a5568;
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
 }

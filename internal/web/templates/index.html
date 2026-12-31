@@ -5,14 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PatchClock</title>
   <link rel="stylesheet" href="/static/style.css">
+  <!-- Not deferred, so a saved dark theme applies before the page is drawn. -->
+  <script src="/static/theme.js"></script>
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/offline.js" defer></script>
   <script src="/static/localtime.js" defer></script>
+  <script src="/static/filter.js" defer></script>
 </head>
 <body>
-  <h1>PatchClock</h1>
-  <p>Running images with critical or known-exploited vulnerabilities.</p>
-  <p id="offline" class="error" hidden>Cannot reach PatchClock. What you see below is out of date.</p>
-  {{template "table" .}}
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 6.5V12l3.8 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>PatchClock</h1>
+        <p>Running images with critical or known-exploited vulnerabilities</p>
+      </div>
+      <button type="button" id="theme">Dark</button>
+    </div>
+  </header>
+  <main>
+    <p id="offline" class="error" hidden>Cannot reach PatchClock. What you see below is out of date.</p>
+    {{template "table" .}}
+  </main>
 </body>
 </html>

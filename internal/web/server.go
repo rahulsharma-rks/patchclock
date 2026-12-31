@@ -44,7 +44,11 @@ type Server struct {
 
 // New parses the templates and returns a server.
 func New(collect Collector) (*Server, error) {
-	tmpl, err := template.ParseFS(files, "templates/*.html")
+	tmpl, err := template.New("").Funcs(template.FuncMap{
+		"imageName":     imageName,
+		"imageRegistry": imageRegistry,
+		"statusClass":   statusClass,
+	}).ParseFS(files, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
