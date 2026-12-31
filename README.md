@@ -136,5 +136,5 @@ You need Docker (at least 6 GB of memory), Go, kubectl, kind and Trivy.
 - [x] Time-limited waivers by pull request
 - [x] Cosign signing and SBOM attestations
 - [ ] Enforce at deploy time with Argo CD and Kyverno
-- [ ] Prometheus and Grafana
+- [x] Prometheus and Grafana
 - [ ] Helm, Terraform and EKS
