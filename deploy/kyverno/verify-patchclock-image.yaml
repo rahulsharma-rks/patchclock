@@ -11,10 +11,12 @@ spec:
   webhookConfiguration:
     timeoutSeconds: 30
   matchConstraints:
-    # Limited to one namespace, so a broken Kyverno cannot block pods elsewhere.
+    # Limited to two namespaces, so a broken Kyverno cannot block pods elsewhere.
     namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: demo
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["demo", "patchclock"]
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]

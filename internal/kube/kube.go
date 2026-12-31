@@ -9,6 +9,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
@@ -29,7 +30,24 @@ const OwnerAnnotation = "patchclock.io/owner"
 
 // NewClient connects using the named kubeconfig context. The context is
 // explicit so the tool never reads a cluster you did not mean to point it at.
+// An empty context means PatchClock is running inside the cluster it reads,
+// and it connects with its pod's service account.
 func NewClient(kubeContext string) (kubernetes.Interface, error) {
+	cfg, err := restConfig(kubeContext)
+	if err != nil {
+		return nil, err
+	}
+	return kubernetes.NewForConfig(cfg)
+}
+
+func restConfig(kubeContext string) (*rest.Config, error) {
+	if kubeContext == "" {
+		cfg, err := rest.InClusterConfig()
+		if err != nil {
+			return nil, fmt.Errorf("load in-cluster config: %w", err)
+		}
+		return cfg, nil
+	}
 	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
 		clientcmd.NewDefaultClientConfigLoadingRules(),
 		&clientcmd.ConfigOverrides{CurrentContext: kubeContext},
@@ -37,7 +55,7 @@ func NewClient(kubeContext string) (kubernetes.Interface, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load kubeconfig context %q: %w", kubeContext, err)
 	}
-	return kubernetes.NewForConfig(cfg)
+	return cfg, nil
 }
 
 // SplitImageID splits "repo@sha256:..." into repository and digest.
