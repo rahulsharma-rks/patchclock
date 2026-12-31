@@ -21,6 +21,10 @@ import (
 	"github.com/rahulsharma-rks/patchclock/internal/inventory"
 )
 
+// kevMark records that a CVE was reported as known-exploited, so that one
+// which is added to the KEV list later is reported a second time.
+const kevMark = "kev:"
+
 // maxCVEs keeps a message readable; the dashboard has the full list.
 const maxCVEs = 5
 
@@ -55,9 +59,10 @@ func New(webhook, stateFile string) (*Notifier, error) {
 }
 
 type alert struct {
-	key  string
-	row  inventory.Row
-	cves []string // not reported before
+	key       string
+	row       inventory.Row
+	cves      []string // not reported before
+	exploited []string // not reported before as known-exploited
 }
 
 // Notify sends one message per owner for findings not reported before. An
@@ -74,14 +79,19 @@ func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 				forgot = true
 			}
 		}
-		var fresh []string
+		a := alert{key: key, row: row}
 		for _, cve := range row.CVEs {
 			if !slices.Contains(n.sent[key], cve) {
-				fresh = append(fresh, cve)
+				a.cves = append(a.cves, cve)
 			}
 		}
-		if len(fresh) > 0 {
-			byOwner[row.Owner] = append(byOwner[row.Owner], alert{key, row, fresh})
+		for _, cve := range row.KEVIDs {
+			if !slices.Contains(n.sent[key], kevMark+cve) {
+				a.exploited = append(a.exploited, cve)
+			}
+		}
+		if len(a.cves) > 0 || len(a.exploited) > 0 {
+			byOwner[row.Owner] = append(byOwner[row.Owner], a)
 		}
 	}
 
@@ -103,13 +113,27 @@ func (n *Notifier) Notify(ctx context.Context, rows []inventory.Row) error {
 			return err
 		}
 		for _, a := range alerts {
-			n.sent[a.key] = append(n.sent[a.key], a.cves...)
+			n.remember(a)
 		}
 		if err := n.save(); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// remember adds what an alert reported, without duplicates: two pods of one
+// workload can report the same CVE during a rollout.
+func (n *Notifier) remember(a alert) {
+	ids := a.cves
+	for _, cve := range a.exploited {
+		ids = append(ids, kevMark+cve)
+	}
+	for _, id := range ids {
+		if !slices.Contains(n.sent[a.key], id) {
+			n.sent[a.key] = append(n.sent[a.key], id)
+		}
+	}
 }
 
 // escape stops text from the cluster being read as Slack markup, such as
@@ -123,15 +147,27 @@ func message(owner string, alerts []alert) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "PatchClock: new vulnerabilities for %s\n", escape(owner))
 	for _, a := range alerts {
-		shown := a.cves
-		more := ""
-		if len(shown) > maxCVEs {
-			more = fmt.Sprintf(" and %d more", len(shown)-maxCVEs)
-			shown = shown[:maxCVEs]
+		fmt.Fprintf(&b, "- %s/%s (%s)\n",
+			escape(a.row.Namespace), escape(a.row.Workload), escape(a.row.Image.Image))
+		// Never cut short: these are the ones to act on first.
+		if len(a.exploited) > 0 {
+			fmt.Fprintf(&b, "    KNOWN-EXPLOITED: %s\n", escape(strings.Join(a.exploited, ", ")))
 		}
-		fmt.Fprintf(&b, "- %s/%s (%s): %d new, %d known-exploited. %s%s\n",
-			escape(a.row.Namespace), escape(a.row.Workload), escape(a.row.Image.Image),
-			len(a.cves), a.row.KEV, escape(strings.Join(shown, ", ")), more)
+		var rest []string
+		for _, cve := range a.cves {
+			if !slices.Contains(a.exploited, cve) {
+				rest = append(rest, cve)
+			}
+		}
+		if len(rest) == 0 {
+			continue
+		}
+		total, more := len(rest), ""
+		if total > maxCVEs {
+			more = fmt.Sprintf(" and %d more", total-maxCVEs)
+			rest = rest[:maxCVEs]
+		}
+		fmt.Fprintf(&b, "    %d new critical: %s%s\n", total, escape(strings.Join(rest, ", ")), more)
 	}
 	return b.String()
 }

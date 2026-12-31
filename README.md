@@ -30,7 +30,7 @@ Each running image is matched by repository and digest, not by tag, because a ta
 
 ## Owners and alerts
 
-Set `patchclock.io/owner` on a namespace, or on a pod template to override it. PatchClock sends one Slack message per owner, listing only CVEs it has not sent before for that workload. Alerts are on when `SLACK_WEBHOOK_URL` is set.
+Set `patchclock.io/owner` on a namespace, or on a pod template to override it. PatchClock sends one Slack message per owner, listing only CVEs it has not sent before for that workload. If a reported CVE is later added to the KEV list, it is sent again, marked as known-exploited. Sidecars are included, and Jobs started by a CronJob are reported under the CronJob's name. Alerts are on when `SLACK_WEBHOOK_URL` is set.
 
 ## Waivers
 

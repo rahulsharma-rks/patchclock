@@ -70,6 +70,21 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		namespaceOwner[ns.Name] = ns.Annotations[OwnerAnnotation]
 	}
 
+	// A CronJob makes a new Job for every run. Report the CronJob, so that
+	// waivers and alerts stay attached to it.
+	jobs, err := client.BatchV1().Jobs(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list jobs: %w", err)
+	}
+	cronJob := map[string]string{} // namespace/job -> cronjob
+	for _, job := range jobs.Items {
+		for _, ref := range job.OwnerReferences {
+			if ref.Kind == "CronJob" {
+				cronJob[job.Namespace+"/"+job.Name] = ref.Name
+			}
+		}
+	}
+
 	seen := map[Image]bool{}
 	var images []Image
 	for _, pod := range pods.Items {
@@ -77,10 +92,16 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		if owner == "" {
 			owner = namespaceOwner[pod.Namespace]
 		}
-		for _, status := range pod.Status.ContainerStatuses {
+		workload := workloadName(pod)
+		if name, ok := strings.CutPrefix(workload, "job/"); ok {
+			if parent := cronJob[pod.Namespace+"/"+name]; parent != "" {
+				workload = "cronjob/" + parent
+			}
+		}
+		for _, status := range append(sidecarStatuses(pod), pod.Status.ContainerStatuses...) {
 			img := Image{
 				Namespace: pod.Namespace,
-				Workload:  workloadName(pod),
+				Workload:  workload,
 				Container: status.Name,
 				Image:     status.Image,
 				Owner:     owner,
@@ -95,6 +116,24 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 		}
 	}
 	return images, nil
+}
+
+// sidecarStatuses returns the init containers that keep running beside the
+// app (restartPolicy: Always). Ordinary init containers have finished.
+func sidecarStatuses(pod corev1.Pod) []corev1.ContainerStatus {
+	sidecar := map[string]bool{}
+	for _, c := range pod.Spec.InitContainers {
+		if c.RestartPolicy != nil && *c.RestartPolicy == corev1.ContainerRestartPolicyAlways {
+			sidecar[c.Name] = true
+		}
+	}
+	var statuses []corev1.ContainerStatus
+	for _, s := range pod.Status.InitContainerStatuses {
+		if sidecar[s.Name] {
+			statuses = append(statuses, s)
+		}
+	}
+	return statuses
 }
 
 func workloadName(pod corev1.Pod) string {

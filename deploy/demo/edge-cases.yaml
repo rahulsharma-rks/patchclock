@@ -1,0 +1,43 @@
+# A sidecar and a CronJob, to check that both show up under stable names.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sidecar-web
+  namespace: demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sidecar-web
+  template:
+    metadata:
+      labels:
+        app: sidecar-web
+    spec:
+      initContainers:
+        - name: helper
+          image: nginx:1.25.3
+          restartPolicy: Always # this makes it a sidecar
+          command: ["sleep", "infinity"]
+      containers:
+        - name: nginx
+          image: nginx:alpine
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report
+  namespace: demo
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: report
+              image: nginx:1.25.3
+              command: ["sleep", "240"]
