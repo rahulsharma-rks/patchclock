@@ -4,3 +4,8 @@
 PatchClock-Build-Guide.md
 .patchclock-alerts.json
 .patchclock-deadlines.json
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
