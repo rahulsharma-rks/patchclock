@@ -125,6 +125,10 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 				workload = "cronjob/" + parent
 			}
 		}
+		specImage := map[string]string{}
+		for _, c := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
+			specImage[c.Name] = c.Image
+		}
 		for _, status := range append(sidecarStatuses(pod), pod.Status.ContainerStatuses...) {
 			img := Image{
 				Namespace: pod.Namespace,
@@ -132,6 +136,11 @@ func RunningImages(ctx context.Context, client kubernetes.Interface) ([]Image, e
 				Container: status.Name,
 				Image:     status.Image,
 				Owner:     owner,
+			}
+			// For an image pinned by digest the runtime can report a bare
+			// hash, which nobody can recognise. Show what the pod asked for.
+			if strings.HasPrefix(img.Image, "sha256:") && specImage[status.Name] != "" {
+				img.Image = specImage[status.Name]
 			}
 			if repo, digest, ok := SplitImageID(status.ImageID); ok {
 				img.Repository, img.Digest = repo, digest

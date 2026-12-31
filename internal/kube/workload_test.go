@@ -74,3 +74,17 @@ func TestStoppingPodOfADeletedJobIsLeftOut(t *testing.T) {
 		t.Errorf("images = %+v, want none", images)
 	}
 }
+
+func TestBareHashIsShownAsTheImageInTheSpec(t *testing.T) {
+	p := pod("web", nil)
+	p.Spec.Containers = []corev1.Container{{Name: "app", Image: "ghcr.io/o/app@sha256:aaa"}}
+	p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "app", Image: "sha256:bbb"}}
+
+	images, err := RunningImages(context.Background(), fake.NewSimpleClientset(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != 1 || images[0].Image != "ghcr.io/o/app@sha256:aaa" {
+		t.Errorf("images = %+v", images)
+	}
+}
