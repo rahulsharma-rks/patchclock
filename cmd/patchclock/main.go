@@ -62,7 +62,8 @@ func run() error {
 		slog.Warn("SLACK_WEBHOOK_URL is not set, alerts are off")
 	}
 
-	server, err := web.New(func(ctx context.Context) ([]inventory.Row, error) {
+	var server *web.Server
+	server, err = web.New(func(ctx context.Context) ([]inventory.Row, error) {
 		images, err := kube.RunningImages(ctx, clientset)
 		if err != nil {
 			return nil, err
@@ -81,6 +82,7 @@ func run() error {
 		// retried on the next sync.
 		if err := notifier.Notify(ctx, rows); err != nil {
 			slog.Error("alert failed", "error", err)
+			server.AlertFailed()
 		}
 		return rows, nil
 	})

@@ -1,0 +1,21 @@
+groups:
+  - name: patchclock
+    rules:
+      - alert: PatchClockDown
+        expr: up{job="patchclock"} == 0
+        for: 2m
+        annotations:
+          summary: Prometheus cannot reach PatchClock
+      - alert: PatchClockSyncStale
+        expr: time() - patchclock_last_successful_sync_timestamp_seconds > 300
+        for: 2m
+        annotations:
+          summary: No successful sync for over 5 minutes
+      - alert: PatchClockAlertsFailing
+        expr: increase(patchclock_alert_failures_total[15m]) > 0
+        annotations:
+          summary: Slack alerts are not being delivered
+      - alert: KnownExploitedRunning
+        expr: patchclock_workload_kev > 0
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.workload }} runs a known-exploited CVE'
