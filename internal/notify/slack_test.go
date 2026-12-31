@@ -99,3 +99,31 @@ func TestAlertsAgainWhenWaiverEnds(t *testing.T) {
 		t.Errorf("sent %d messages, want 2", sent)
 	}
 }
+
+func TestAlertsAgainWhenExploited(t *testing.T) {
+	var messages []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		messages = append(messages, string(body))
+	}))
+	defer srv.Close()
+	n, err := New(srv.URL, filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exploited := rows("CVE-1")
+	exploited[0].KEV, exploited[0].KEVIDs = 1, []string{"CVE-1"}
+
+	// Reported as critical, then added to the KEV list, then unchanged.
+	for _, state := range [][]inventory.Row{rows("CVE-1"), exploited, exploited} {
+		if err := n.Notify(context.Background(), state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(messages) != 2 {
+		t.Fatalf("sent %d messages: %q", len(messages), messages)
+	}
+	if !strings.Contains(messages[1], "KNOWN-EXPLOITED: CVE-1") {
+		t.Errorf("want the escalation named: %s", messages[1])
+	}
+}

@@ -29,6 +29,7 @@ type Row struct {
 	Critical int
 	KEV      int
 	CVEs     []string        // the critical or known-exploited IDs
+	KEVIDs   []string        // those of CVEs that are known-exploited
 	Waived   []waiver.Waiver // findings left out of the above until they expire
 }
 
@@ -89,10 +90,12 @@ func summarise(row *Row, findings []dtrack.Finding, waivers waiver.List, now tim
 		}
 		if v.IsKEV {
 			row.KEV++
+			row.KEVIDs = append(row.KEVIDs, v.ID)
 		}
 		row.CVEs = append(row.CVEs, v.ID)
 	}
 	sort.Strings(row.CVEs)
+	sort.Strings(row.KEVIDs)
 
 	switch {
 	case len(row.CVEs) > 0:

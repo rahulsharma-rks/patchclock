@@ -15,7 +15,7 @@ arch="$(kubectl --context "$KUBE_CONTEXT" get nodes \
 
 kubectl --context "$KUBE_CONTEXT" get pods --all-namespaces \
   --field-selector=status.phase=Running \
-  -o jsonpath='{range .items[*].status.containerStatuses[*]}{.imageID}{"\n"}{end}' |
+  -o jsonpath='{range .items[*].status.containerStatuses[*]}{.imageID}{"\n"}{end}{range .items[*].status.initContainerStatuses[*]}{.imageID}{"\n"}{end}' |
   sort -u >"$workdir/images.txt"
 
 failed=0
